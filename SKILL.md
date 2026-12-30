@@ -1,6 +1,6 @@
 ---
 name: mlbb-panxcz
-description: Build, extend, port, and debug Mobile Legends (MLBB) external overlay tools in C++/NDK — the "mlbb-panxcz" class of project. Use this skill whenever the user mentions MLBB, Mobile Legends, com.mobile.legends, com.mobile.legends.usa, libcsharp.so, liblogic.so, global-metadata.dat, il2cpp, ShowEntity, BattleManager, ShowPlayer, m_Hp, m_iType, m_vCachePosition, auto retri / retribution, auto aim, auto combo, ESP, hero icons, minimap dots, drag-to-blast skills, uinput or synthetic touch injection, healing or re-syncing memory offsets after a game update, GLOBAL vs US edition offset shifts, building an arm64 ELF with the NDK, or deploying to a rooted phone with adb. Trigger this even when the user just says "the overlay", "the tool", "the cheat", "auto aim doesn't work", or "the offsets are wrong" in an MLBB context — do not wait for them to say "skill".
+description: Build, extend, port, and debug Mobile Legends (MLBB) external overlay tools in C++/NDK or Rust — the "mlbb-panxcz" class of project. Use this skill whenever the user mentions MLBB, Mobile Legends, com.mobile.legends, com.mobile.legends.usa, libcsharp.so, liblogic.so, global-metadata.dat, il2cpp, ShowEntity, BattleManager, ShowPlayer, m_Hp, m_iType, m_vCachePosition, auto retri / retribution, auto aim, auto combo, ESP, hero icons, minimap dots, drag-to-blast skills, uinput or synthetic touch injection, healing or re-syncing memory offsets after a game update, GLOBAL vs US edition offset shifts, installing an MLBB APKM/APKS update, building an arm64 ELF with the NDK, or deploying to a rooted phone with adb. Also use it when touching the overlay's ImGui/imgui-rs UI/UX — layout, theme tokens, touch targets, DPI/fonts, stable widget IDs, stack balance, or frame pacing/heat on device. Trigger this even when the user just says "the overlay", "the tool", "the cheat", "auto aim doesn't work", or "the offsets are wrong" in an MLBB context — do not wait for them to say "skill".
 ---
 
 # MLBB External Overlay (mlbb-panxcz playbook)
@@ -58,6 +58,10 @@ Key facts that break naive tooling:
   `m_EnergyPoint`. Guessing the pretty name silently fails the heal.
 - Class *slot RVAs* also shift, and some classes have no slot at all — derive
   them by scanning or from the dump table.
+- A 28k-class dump can be 99% the previous catalog. Check the
+  `digabung katalog+runtime` line before trusting any RVA; the verified
+  `2.2.23.12351` slots and the two unresolved method RVAs are in
+  `references/offsets-and-heal.md`.
 - Some classes are only reachable through a live object (`Il2CppClass*` at
   `obj + 0x0`), not through a slot cell.
 
@@ -110,6 +114,30 @@ alignment gate, the integrity guard, adb deployment, and the self-test harness.
 Read `references/diagnosis.md` for the tag layout, the status-on-change +
 heartbeat pattern, and the checklist for "the feature doesn't work".
 
+### 8. UI/UX (ImGui / imgui-rs)
+
+Read `references/ui-and-config.md` first, then read `tech-core` →
+`references/companions/imgui/imgui-ui-ux-engineering/SKILL.md` for Dear ImGui hierarchy, workspace shell,
+state matrix, design tokens, table/clipper, input capture, and DPI review.
+For menu/HUD design, matching a reference screenshot, porting a layout,
+motion, and frame-budget policy, also read `tech-core` →
+`references/companions/imgui/imgui-craft/SKILL.md` (`references/performance.md`, `scripts/craft.py`).
+Theme/glass/blur references: `tech-core` → `references/imgui/README.md`.
+That upstream playbook is C++-oriented; for the Rust overlay map its rules to
+`imgui 0.12` / `imgui-glow-renderer 0.13`:
+
+- Treat the model (`App` state / cfg map) as the single source of truth; UI
+  state only for panes, filters, drag previews.
+- Unique, stable IDs: `##suffix` / stable object keys for rows and cards; never
+  use a bare loop index when the collection order can change.
+- Balance every push/pop and Begin/End on every branch. A Rust style guard
+  must be dropped **before** the window token (`drop(guard); drop(tok);`), or
+  ImGui asserts `PushStyleVar/PopStyleVar Mismatch` at End.
+- Scale all metrics, fonts, radii, and touch targets from one host scale
+  (`u()` / UI scale). Reset style before scaling once; one DPI owner only.
+- Check frame pacing before calling a UI "done": cap FPS, avoid per-frame
+  heap allocation in hot paths, and never reduce heat by degrading game FPS.
+
 ## Quality bar
 
 - Every feature: visible status string that names the *reason* it is idle
@@ -119,6 +147,19 @@ heartbeat pattern, and the checklist for "the feature doesn't work".
 - Self-tests run on device with no game running (`SELFTEST=1 ./binary`), so a
   change is verifiable without a match.
 - Anything a player can misread as "broken" gets a slider or a status line.
+- Every control has distinct hover/active/selected/disabled states, a unique ID,
+  and a touch target sized from the UI scale — never color alone as the signal.
+- Overlay frame budget is measured (`avg` + `max` ms over a window, work vs
+  swap wait) before and after UI changes; full-screen transparent rendering is
+  capped/throttled so it doesn't heat the phone or drop game frames.
+
+## Current verified build
+
+`2.2.23.12351` (stable, Nov 2026) is the build the table was last verified
+against. The runtime-only dump gives fresh class slots but leaves two method
+RVA anchors unresolved; do not reuse the previous build's RVAs just because a
+dump still lists 28k classes. Details and the exact values are in
+`references/offsets-and-heal.md`.
 
 ## Files
 
@@ -126,5 +167,8 @@ heartbeat pattern, and the checklist for "the feature doesn't work".
 - `references/touch-injection.md` — uinput, tap vs hold, joystick ownership
 - `references/build-and-deploy.md` — NDK build, gates, adb, self-tests
 - `references/diagnosis.md` — logcat tags, status patterns, triage checklist
-- `references/ui-and-config.md` — ImGui theming without losing smoothness
+- `references/ui-and-config.md` — ImGui/imgui-rs UX, theming, config, frame pacing
+- `tech-core` → `references/companions/imgui/imgui-ui-ux-engineering/SKILL.md` — upstream Dear ImGui UI/UX playbook, templates, and C++ checks
+- `tech-core` → `references/companions/imgui/imgui-craft/SKILL.md` — ImGui menu/overlay/HUD design, matching, porting, motion, frame-budget helper
+- `tech-core` → `references/imgui/README.md` — dear-imgui-styles, GlassUI, android-blur-imgui, ImThemes/imthemes-rs
 - `eval/eval_set.json` — trigger-evals (should / should-not trigger)

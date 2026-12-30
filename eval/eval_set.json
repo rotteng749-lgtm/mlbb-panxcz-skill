@@ -15,6 +15,10 @@
   { "query": "write a scanner that finds hardcoded memory offsets in my source", "should_trigger": true },
   { "query": "debug why the joystick feature turns into taps instead of holding", "should_trigger": true },
   { "query": "dump il2cpp field names from a live game to find the right offset", "should_trigger": true },
+  { "query": "install the new MLBB apkm on my rooted phone without losing data", "should_trigger": true },
+  { "query": "the dump has 28k classes but the RVAs look like the old build", "should_trigger": true },
+  { "query": "redesign the ImGui overlay settings page for touch and dark theme", "should_trigger": true },
+  { "query": "fix the push style var pop mismatch assertion in my imgui-rs overlay", "should_trigger": true },
 
   { "query": "write a python script to sort a csv of sales by region", "should_trigger": false },
   { "query": "fix a memory leak in my React web app", "should_trigger": false },

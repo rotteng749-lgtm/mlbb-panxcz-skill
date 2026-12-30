@@ -18,6 +18,37 @@ the APK version**. Observed on the same app version:
 
 So: one table, healed at runtime, never literals in feature code.
 
+## Verified build: 2.2.23.12351 (Nov 2026)
+
+The stable `2.2.23.12351` build (versionCode `211812351`, targetSdk 36) moved
+several **class slots** even though the core field offsets did not move. These
+were read from a live runtime dump (`panxcz_libtool --dumpout --all-libs
+--no-dump-classes --no-dump-methods --no-enrich`) and are RVAs in
+`libcsharp.so`:
+
+| Class | Slot RVA |
+|---|---|
+| `BattleManager` | `0x601dfe8` |
+| `GameMethod` | `0x60004b0` |
+| `SystemData` | `0x60707d0` |
+| `ShowEntity` | `0x602aa98` |
+| `ShowPlayer` | `0x5ff06b0` |
+| `RoomData` | `0x60068d0` |
+| `ShowCoolDownComp` | `0x5ed3828` |
+
+Field offsets for the core table were unchanged from the `22.1.97.12061` beta:
+`ShowEntity.m_iType 0x78`, `m_EntityCampType 0xd0`, `m_bDeath 0xc5`,
+`m_ID 0x18c`, `m_Hp 0x1a4`, `m_vCachePosition 0x28c`,
+`BattleManager.m_LocalPlayerShow 0x48`, `m_ShowPlayers 0x70`,
+`m_ShowMonsters 0x78`, `ShowPlayer.m_HeroName 0x8f0`.
+`GameMethod..cctor` moved to `0x32d6cc8` (was `0x32b4964`).
+
+Two RVA anchors were **not** recoverable from the runtime dump and must be
+treated as stale until verified live: `BattleManager.IsMomentSelf`
+(`0x32c729c` in `22.1.97`) and `SystemData.GetBattlePlayerInfo`
+(`0x23ead34`). The dumper logged `layout method: GAGAL`; those methods still
+appear by name but without an `// RVA` line. Do not fill them by guesswork.
+
 ## The offset table
 
 ```cpp
@@ -36,6 +67,13 @@ static const T tab[] = {
 
 Note the members are `inline`, not `constexpr`: the healer writes to them at
 runtime. `constexpr` here silently defeats the entire mechanism.
+
+The corollary bites auto-sync tools: a script that searches for
+`static constexpr <type> <NAME> =` will not find an `inline` member, decide the
+constant is new, and emit a second declaration in its generated zone. That is
+either a redefinition error or a silent shadow. Make the matcher accept
+`inline` too, or keep the table in the shape the generator expects — never let
+the generator write duplicates.
 
 ## Resolving a class
 
@@ -105,6 +143,30 @@ inline bool Trusted(const uintptr_t* dst) {
     return g_healTrusted.count(dst) != 0;
 }
 ```
+
+## A complete dump can be mostly old
+
+`panxcz_libtool --dumpout` enriches a runtime scan with an offline catalog.
+When the catalog is from the previous version, it can merge only a small
+number of classes from the live process and copy the rest — including `// RVA`
+lines — from the old dump. The tell-tale log line is:
+
+```text
+digabung katalog+runtime: 99 kelas | method: 1168 baris dapat RVA dari runtime ...
+```
+
+A 28k-class output can therefore look authoritative while the RVAs you care
+about are from the previous build. After a game update:
+
+1. dump runtime-only: `--no-dump-classes --no-dump-methods --no-enrich` (add
+   `--all-libs` for MLBB's `libcsharp` + `liblogic` + `libfirst`);
+2. treat a missing `// RVA` as **unresolved**, never as zero and never as the
+   old value;
+3. derive a delta only from methods in the same class/region, and require it
+   to be consistent before applying it;
+4. keep the old catalog out of the picker's search path while validating
+   (rename `*.cs` to `*.cs.bak`): the picker prefers the dump with the most
+   classes/slots, which is exactly the stale one.
 
 ## Probing live metadata from the command line
 

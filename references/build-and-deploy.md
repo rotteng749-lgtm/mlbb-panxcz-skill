@@ -75,6 +75,55 @@ adb shell su -c '/data/local/tmp/binary'        # or a start script
 - Do not deploy over a live game session unless the user asks. Restarting the
   tool is invisible; restarting their match is not.
 
+## Installing a game update (APKM/APKS)
+
+MLBB ships as a split bundle; an `.apkm` is a ZIP containing `base.apk` plus
+`split_*.apk`. The stable and beta channels can have **incomparable
+versionCodes**: in Nov 2026 the installed beta `22.1.97.12061` had
+`versionCode 1211812061`, while stable `2.2.23.12351` had `211812351`. A normal
+`adb install-multiple -r` therefore fails with
+`INSTALL_FAILED_VERSION_DOWNGRADE` even though the stable build is newer.
+
+Check the signer before forcing anything:
+
+```bash
+keytool -printcert -jarfile base.apk          # SHA-256
+adb shell dumpsys package <pkg> | grep -A2 -i signatures
+```
+
+If the SHA-256 matches, switch beta → stable without losing data:
+
+```bash
+unzip -q game.apkm -d /tmp/game
+adb install-multiple -r -d /tmp/game/base.apk /tmp/game/split_*.apk
+```
+
+`-r` keeps app data; `-d` allows the channel downgrade. If the signatures
+differ, stop: uninstalling loses data, so ask first. After install, verify
+`versionName`, `targetSdk`, and that `/data/data/<pkg>/app_libs/libcsharp.so`
+was rewritten before dumping.
+
+## Post-update smoke test
+
+1. Stop the game (`am force-stop <pkg>`) before pushing files.
+2. Push the binary to `/data/local/tmp` and run it directly. On this Android 16
+   device `tools/run_ui_test.sh` via `su -c` produced no log at all; running
+   the binary directly was reliable:
+
+   ```bash
+   adb shell su -c 'cd /data/local/tmp && timeout 12 env \
+       PANXCZ_NO_LAUNCH=1 PANXCZ_BENCH=1 ./PANXCZ-MLBB-...'
+   ```
+
+3. Start the game and wait for the `:UnityKillsMe` child. Check `logcat` tags
+   `PanxczBoot`, `PanxczHeal`, `PanxczRoom`.
+4. Confirm the overlay surface exists:
+   `dumpsys SurfaceFlinger --list | grep <Tool>`.
+5. `build UNKNOWN -> scan slot kelas pas jalan` is expected when no hardcoded
+   profile matches the new version; the tool falls back to the live slot scan.
+   `slot scan NOL` right after attach is normal while il2cpp initializes — wait
+   for the retry (`slot kelas NYUSUL: N kelas`), not a failure.
+
 ## Runtime log access
 
 ```bash

@@ -76,6 +76,18 @@ Check in this order; each step has killed at least one bug:
    write failed", "written but game ignored".
 6. **Is it the right kind of gesture?** Tap vs hold — see below.
 
+## Post-update triage
+
+- `build UNKNOWN -> scan slot kelas pas jalan` means no hardcoded build
+  profile matched; the tool is using the live slot scan. That is a fallback,
+  not proof the offset table is right.
+- `slot scan NOL` immediately after attach is normal while il2cpp is still
+  initializing. Wait for the retry (`slot kelas NYUSUL: N kelas`); if it never
+  comes, the engine lib is not mapped in the process you attached to.
+- A dump that reports 28k classes but only merges ~100 from runtime is old
+  data in a new folder. Check `digabung katalog+runtime` before trusting any
+  `// RVA`; see `offsets-and-heal.md`.
+
 ## Tap vs hold, measured
 
 For anything that steers with a held finger, count completed holds:

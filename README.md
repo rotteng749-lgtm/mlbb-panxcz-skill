@@ -19,7 +19,9 @@ spent discovering that:
 - enemy bots live in the *monster* entity list with `m_iType == 4`;
 - world projection of points behind the camera returns garbage, not an error;
 - a "hold" implemented as repeated press/release cycles is a tap to the game;
-- two features sharing one synthetic finger silently break each other.
+- two features sharing one synthetic finger silently break each other;
+- an unbalanced ImGui StyleVar pop after `End` crashes the overlay on frame 1;
+- an uncapped full-screen transparent overlay heats the phone and drops game frames.
 
 Every one of those is written down here, with the measurement that revealed it.
 
@@ -52,8 +54,8 @@ Installing from a local checkout or tarball (how the package itself was tested �
 tells npx which binary to run):
 
 ```bash
-npm pack                                   # -> mlbb-panxcz-skill-0.1.0.tgz
-npx --package ./mlbb-panxcz-skill-0.1.0.tgz mlbb-panxcz-skill install --global
+npm pack                                   # -> mlbb-panxcz-skill-0.2.0.tgz
+npx --package ./mlbb-panxcz-skill-0.2.0.tgz mlbb-panxcz-skill install --global
 ```
 
 ### git / manual
@@ -87,7 +89,8 @@ Mobile Legends / MLBB / `com.mobile.legends[.usa]` / `libcsharp.so` /
 `global-metadata.dat` / il2cpp offsets / `ShowEntity` / `BattleManager` /
 auto retri / auto aim / ESP / minimap dots / uinput touch injection /
 healing offsets after an update / GLOBAL vs US offset shifts / NDK arm64
-build / adb deploy — and also looser phrasing like "the overlay", "the tool",
+build / adb deploy / installing an APKM or APKS update — and also looser
+phrasing like "the overlay", "the tool",
 "the cheat", "auto aim doesn't work" *in an MLBB context*.
 
 ## Contents
@@ -95,12 +98,13 @@ build / adb deploy — and also looser phrasing like "the overlay", "the tool",
 | Path | What's in it |
 |---|---|
 | `SKILL.md` | the workflow and the four non-negotiables |
-| `references/offsets-and-heal.md` | il2cpp layout, class slots, static blobs, the heal table, the metadata probe CLI, the raw-offset scanner |
+| `references/offsets-and-heal.md` | il2cpp layout, class slots, static blobs, the heal table, dump-freshness traps, the metadata probe CLI, the raw-offset scanner |
 | `references/touch-injection.md` | grabbing uinput devices, tap vs hold semantics, shared-contact ownership, gating rules |
-| `references/build-and-deploy.md` | NDK build, 16 KB alignment gate, integrity guard, self-tests, adb deploy |
+| `references/build-and-deploy.md` | NDK build, 16 KB alignment gate, integrity guard, self-tests, APKM/APKS update install, adb deploy, post-update smoke test |
 | `references/diagnosis.md` | logcat tag layout, status-on-change + heartbeat, rejection counters, triage order |
-| `references/ui-and-config.md` | ImGui theming that keeps animation, scaling, custom widgets, config clamping |
-| `eval/eval_set.json` | 17 should-trigger + 10 should-not-trigger queries |
+| `references/ui-and-config.md` | ImGui/imgui-rs UX, tokens/states, ID/stack correctness, theming, scaling, custom widgets, frame pacing/heat, config clamping |
+| `tech-core/references/companions/imgui/` | upstream Dear ImGui UI/UX playbook + craft guide: hierarchy, workspace shell, state matrix, tables/clipper, input capture, DPI, C++ templates + checks |
+| `eval/eval_set.json` | 20 should-trigger + 10 should-not-trigger queries |
 
 ## Evaluate the trigger
 
